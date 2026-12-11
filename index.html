@@ -28,7 +28,9 @@ img{max-width:100%}
 <title>京大理系 合格可能性シミュレータ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<!-- フォントのCSSは描画もスクリプトも止めないように後から当てる（届くまでは代替フォントで表示）。 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap"></noscript>
 <style>
 :root{
   color-scheme: light;
@@ -70,8 +72,49 @@ img{max-width:100%}
 *{box-sizing:border-box}
 body{margin:0; background:var(--page); color:var(--ink);
   font-family:var(--sans); font-size:15px; line-height:1.7; -webkit-font-smoothing:antialiased;}
-.wrap{max-width:1000px; margin:0 auto; padding-inline:16px; padding-block:36px 64px;
-  display:flex; flex-direction:column; gap:22px;}
+.wrap{max-width:1000px; margin:0 auto; padding-inline:16px; padding-block:28px 64px;
+  display:flex; flex-direction:column; gap:16px;}
+
+/* ---- 構造：上端に残るバー＋表示の切り替え。広い画面では入力欄を左に固定する ---- */
+.topbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; margin-inline:-16px; padding:8px 16px 0;
+  background:color-mix(in srgb, var(--page) 92%, transparent); backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px); border-bottom:1px solid var(--rule);}
+.barsum{display:flex; align-items:center; gap:8px 16px; flex-wrap:wrap;}
+.mini{display:flex; gap:4px 18px; flex-wrap:wrap; margin:0; align-items:baseline;}
+.mini div{display:flex; gap:6px; align-items:baseline;}
+.mini dt{font-size:11px; color:var(--muted);}
+.mini dd{margin:0; font-family:var(--mono); font-size:15px; font-weight:500; font-variant-numeric:tabular-nums;}
+.mini dd small{font-size:11px; color:var(--muted); font-weight:400;}
+.mini .g{display:inline-block; min-width:22px; padding:0 6px; border-radius:3px; color:#fff; text-align:center;}
+.tabs{display:flex; gap:2px; margin-top:6px; overflow-x:auto; scrollbar-width:none;}
+.tabs::-webkit-scrollbar{display:none;}
+.tab{flex:none; padding:8px 12px; border:none; border-bottom:2px solid transparent; background:transparent;
+  font-family:var(--sans); font-size:13.5px; color:var(--ink-2); cursor:pointer; white-space:nowrap; line-height:1.5;}
+.tab:hover{color:var(--ink);}
+.tab[aria-selected="true"]{color:var(--ink); font-weight:700; border-bottom-color:var(--ink);}
+.tab:focus-visible{outline:2px solid var(--focus); outline-offset:-2px;}
+.shell{display:block;}
+.main{min-width:0;}
+.panel{display:none; flex-direction:column; gap:16px; scroll-margin-top:calc(var(--barh,96px) + 12px);}
+#app[data-tab="input"] [data-panel="input"], #app[data-tab="judge"] [data-panel="judge"],
+#app[data-tab="study"] [data-panel="study"], #app[data-tab="compare"] [data-panel="compare"],
+#app[data-tab="honshi"] [data-panel="honshi"], #app[data-tab="log"] [data-panel="log"],
+#app[data-tab="method"] [data-panel="method"]{display:flex;}
+@media (max-width:600px){
+  .barsum{flex-wrap:nowrap; gap:10px;}
+  .barsum select.sel{flex:0 1 108px; min-width:0; padding:5px 4px; font-size:12px;}
+  .mini{flex-wrap:nowrap; gap:8px; min-width:0; overflow:hidden;}
+  .mini div{gap:4px;} .mini dt{font-size:10px; white-space:nowrap;}
+  .mini dd{font-size:14px; white-space:nowrap;} .mini dd small{display:none;}
+  .tab{padding:7px 10px; font-size:13px;}
+}
+@media (min-width:1040px){
+  .wrap{max-width:1340px;}
+  .shell{display:grid; grid-template-columns:340px minmax(0,1fr); gap:20px; align-items:start;}
+  .side{display:flex!important; position:sticky; top:calc(var(--barh,96px) + 14px);
+    max-height:calc(100vh - var(--barh,96px) - 28px); overflow:auto;}
+  .tab[data-tab="input"]{display:none;}
+}
 .eyebrow{font-family:var(--mono); font-size:11px; letter-spacing:.14em;
   text-transform:uppercase; color:var(--muted); margin:0 0 6px;}
 h1{font-size:clamp(25px,4.6vw,34px); font-weight:700; line-height:1.25;
@@ -116,7 +159,6 @@ select.sel:focus-visible{outline:2px solid var(--focus); outline-offset:1px;}
 .focus{border-top:3px solid var(--fc,var(--f1));}
 .fhead{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:4px;}
 .fhead h2{margin:0;}
-.fhead select{margin-left:auto;}
 .bignums{display:grid; grid-template-columns:repeat(auto-fit,minmax(128px,1fr));
   gap:2px; margin:16px 0 0; border:1px solid var(--rule); border-radius:4px; overflow:hidden;
   background:var(--rule);}
@@ -282,13 +324,31 @@ footer{font-size:12px; color:var(--muted); border-top:1px solid var(--rule); pad
 @media (prefers-reduced-motion:reduce){ *{transition:none!important} }
 </style>
 
-<div class="wrap">
+<div class="wrap" id="app" data-tab="judge">
   <header>
     <p class="eyebrow">2027年度 第1回・第2回 京大入試オープン ／ 河合塾 ＋ 京大本試 2025・2026</p>
     <h1>京大理系 合格可能性シミュレータ</h1>
-    <p class="lede">素点を入れると、理系19募集単位それぞれの配点に当てはめて得点率と判定を出す。京大は学部ごとに科目配点が違うので、同じ答案でも学科によって結果は大きく変わる。配点は令和9年度（2027年度）入学者選抜要項で全学部検証済み。判定は公表された基準点との比較、パーセンテージは推定値。過去問や本番の得点を入れれば、京大が公表した2025・2026年度の合格最低点・合格者平均点とも直接比べられる。</p>
   </header>
 
+  <!-- 第一志望といまの結果、表示の切り替え。スクロールしても上端に残る。 -->
+  <div class="topbar" id="bar">
+    <div class="barsum">
+      <select class="sel" id="focusSel" aria-label="第一志望の募集単位"></select>
+      <dl class="mini" id="miniSum" aria-live="polite"></dl>
+    </div>
+    <div class="tabs" role="tablist" aria-label="表示の切り替え">
+      <button type="button" class="tab" role="tab" id="tab-input" data-tab="input" aria-controls="panel-input" aria-selected="false" tabindex="-1">入力</button>
+      <button type="button" class="tab" role="tab" id="tab-judge" data-tab="judge" aria-controls="panel-judge" aria-selected="false" tabindex="-1">判定</button>
+      <button type="button" class="tab" role="tab" id="tab-study" data-tab="study" aria-controls="panel-study" aria-selected="false" tabindex="-1">伸ばす科目</button>
+      <button type="button" class="tab" role="tab" id="tab-compare" data-tab="compare" aria-controls="panel-compare" aria-selected="false" tabindex="-1">学科比較</button>
+      <button type="button" class="tab" role="tab" id="tab-honshi" data-tab="honshi" aria-controls="panel-honshi" aria-selected="false" tabindex="-1">本試と比較</button>
+      <button type="button" class="tab" role="tab" id="tab-log" data-tab="log" aria-controls="panel-log" aria-selected="false" tabindex="-1">記録・総合判定</button>
+      <button type="button" class="tab" role="tab" id="tab-method" data-tab="method" aria-controls="panel-method" aria-selected="false" tabindex="-1">計算の方法</button>
+    </div>
+  </div>
+
+  <div class="shell">
+    <aside class="panel side" id="panel-input" data-panel="input" role="tabpanel" aria-labelledby="tab-input">
   <section class="card">
     <h2>素点を入力</h2>
     <p class="sub">入力するとその場で全学科が再計算される。空欄は0として扱う。</p>
@@ -323,18 +383,95 @@ footer{font-size:12px; color:var(--muted); border-top:1px solid var(--rule); pad
       <span class="hint" id="saveNote"></span>
     </div>
   </section>
-
+    </aside>
+    <div class="main">
+    <div class="panel" id="panel-judge" data-panel="judge" role="tabpanel" aria-labelledby="tab-judge">
   <section class="card focus" id="focusCard">
     <div class="fhead">
-      <h2>第一志望</h2>
-      <select class="sel" id="focusSel" aria-label="第一志望の募集単位"></select>
+      <h2>第一志望の判定</h2>
     </div>
     <p class="sub" id="focusSub"></p>
     <dl class="bignums" id="focusNums"></dl>
     <div class="steps" id="focusSteps"></div>
     <div class="gate" id="focusGate"></div>
   </section>
-
+  <section class="card">
+    <h2>学科内順位</h2>
+    <p class="sub" id="rkSub"></p>
+    <div class="ctlrow" id="rkCtl">
+      <div class="ctlgrp"><span>区分</span>
+        <button type="button" class="tgt" data-k="総合" aria-pressed="true">総合</button>
+        <button type="button" class="tgt" data-k="二次" aria-pressed="false">二次</button>
+        <button type="button" class="tgt" data-k="共テ" aria-pressed="false">共テ</button>
+      </div>
+      <div class="ctlgrp"><span>母集団</span>
+        <button type="button" class="tgt" data-p="第1志望" aria-pressed="true">第1志望</button>
+        <button type="button" class="tgt" data-p="総志望" aria-pressed="false">総志望</button>
+      </div>
+    </div>
+    <dl class="bignums" id="rkNums"></dl>
+    <div class="plot">
+      <svg class="chart" id="rkChart" viewBox="0 0 900 380" role="img"
+        aria-label="第一志望の募集単位における、得点と学科内順位の実測対応。"></svg>
+    </div>
+    <p class="lvnote" id="rkNote"></p>
+  </section>
+    </div>
+    <div class="panel" id="panel-study" data-panel="study" role="tabpanel" aria-labelledby="tab-study">
+  <section class="card">
+    <h2>どの科目を伸ばすのが一番効くか</h2>
+    <p class="sub" id="lvSub"></p>
+    <div class="tagrow">
+      <span>目標</span>
+      <button type="button" class="tgt" data-t="C" aria-pressed="false">C基準</button>
+      <button type="button" class="tgt" data-t="B" aria-pressed="false">B基準</button>
+      <button type="button" class="tgt" data-t="A" aria-pressed="true">A基準</button>
+      <button type="button" class="tgt" data-t="min" aria-pressed="false">本試最低点</button>
+      <button type="button" class="tgt" data-t="avg" aria-pressed="false">本試平均点</button>
+    </div>
+    <div class="lvwrap">
+      <table class="lv">
+        <thead><tr>
+          <th>科目</th>
+          <th>現在／満点</th>
+          <th>素点1点の重み</th>
+          <th class="gaugecell">残りの伸びしろ（総合点換算）</th>
+          <th id="thNeed">目標まで この科目だけで</th>
+        </tr></thead>
+        <tbody id="lvBody"></tbody>
+      </table>
+    </div>
+    <p class="lvnote" id="lvNote"></p>
+  </section>
+    </div>
+    <div class="panel" id="panel-compare" data-panel="compare" role="tabpanel" aria-labelledby="tab-compare">
+  <section class="card">
+    <h2>学科別の現在地</h2>
+    <p class="sub">帯は<strong>総合得点率</strong>の軸。縦線はその学科の公表基準点（<span style="color:var(--gC)">■</span>C基準・<span style="color:var(--gB)">■</span>B基準・<span style="color:var(--gA)">■</span>A基準）で、学科ごとに位置が違う。バーがどの線を越えたかが判定。</p>
+    <div class="scale" id="scale">
+      <div>学部・学科</div>
+      <div class="num">得点／配点</div>
+      <div class="num">得点率</div>
+      <div class="scalebar" id="scalebar"></div>
+      <div style="text-align:center">判定</div>
+      <div class="num">可能性<br>(推定)</div>
+      <div class="num">学科内<br>順位</div>
+      <div class="num">Aまで</div>
+    </div>
+    <div class="rows" id="rows"></div>
+  </section>
+  <section class="card">
+    <h2>得点率を上げたらどう動くか</h2>
+    <p class="sub">横軸＝総合得点率、縦軸＝<strong>合格可能性（推定）</strong>。丸印が現在地。上の行にカーソルを合わせると該当曲線が強調される。パーセンテージは模試の資料に記載がなく、「計算の方法」に書いた仮定で算出した推定値。</p>
+    <div class="filters" id="filters"></div>
+    <div class="plot">
+      <svg class="chart" id="chart" viewBox="0 0 900 470" role="img"
+        aria-label="京大理系19募集単位の合格可能性曲線。横軸は総合得点率、縦軸は合格可能性。"></svg>
+      <div class="tipbox" id="tip" aria-hidden="true"></div>
+    </div>
+  </section>
+    </div>
+    <div class="panel" id="panel-honshi" data-panel="honshi" role="tabpanel" aria-labelledby="tab-honshi">
   <section class="card" id="hsCard">
     <h2>本試の合格最低点と比べる</h2>
     <p class="sub" id="hsSub"></p>
@@ -359,7 +496,8 @@ footer{font-size:12px; color:var(--muted); border-top:1px solid var(--rule); pad
     </div>
     <p class="lvnote" id="hsNote"></p>
   </section>
-
+    </div>
+    <div class="panel" id="panel-log" data-panel="log" role="tabpanel" aria-labelledby="tab-log">
   <section class="card" id="lgCard">
     <h2>複数の模試・過去問から総合判定する</h2>
     <p class="sub">1回分の判定は誤差が大きい。全統共テ・全統記述・京大オープン・過去問を、すべて<strong>「ボーダー（合格可能性50%の線）からの差を、その試験の標準偏差で割った値」</strong>にそろえて記録する。表示は偏差値の差に直した値（+5なら「ボーダーより偏差値5上」）。共テ側と二次側は第一志望の配点比率で重み付けして総合し、次に本番を受けたときにボーダーを超える確率を出す。</p>
@@ -429,84 +567,11 @@ footer{font-size:12px; color:var(--muted); border-top:1px solid var(--rule); pad
     </div>
     <p class="lvnote" id="lgNote"></p>
   </section>
-
-  <section class="card">
-    <h2>学科内順位</h2>
-    <p class="sub" id="rkSub"></p>
-    <div class="ctlrow" id="rkCtl">
-      <div class="ctlgrp"><span>区分</span>
-        <button type="button" class="tgt" data-k="総合" aria-pressed="true">総合</button>
-        <button type="button" class="tgt" data-k="二次" aria-pressed="false">二次</button>
-        <button type="button" class="tgt" data-k="共テ" aria-pressed="false">共テ</button>
-      </div>
-      <div class="ctlgrp"><span>母集団</span>
-        <button type="button" class="tgt" data-p="第1志望" aria-pressed="true">第1志望</button>
-        <button type="button" class="tgt" data-p="総志望" aria-pressed="false">総志望</button>
-      </div>
     </div>
-    <dl class="bignums" id="rkNums"></dl>
-    <div class="plot">
-      <svg class="chart" id="rkChart" viewBox="0 0 900 380" role="img"
-        aria-label="第一志望の募集単位における、得点と学科内順位の実測対応。"></svg>
-    </div>
-    <p class="lvnote" id="rkNote"></p>
-  </section>
-
-  <section class="card">
-    <h2>どの科目を伸ばすのが一番効くか</h2>
-    <p class="sub" id="lvSub"></p>
-    <div class="tagrow">
-      <span>目標</span>
-      <button type="button" class="tgt" data-t="C" aria-pressed="false">C基準</button>
-      <button type="button" class="tgt" data-t="B" aria-pressed="false">B基準</button>
-      <button type="button" class="tgt" data-t="A" aria-pressed="true">A基準</button>
-      <button type="button" class="tgt" data-t="min" aria-pressed="false">本試最低点</button>
-      <button type="button" class="tgt" data-t="avg" aria-pressed="false">本試平均点</button>
-    </div>
-    <div class="lvwrap">
-      <table class="lv">
-        <thead><tr>
-          <th>科目</th>
-          <th>現在／満点</th>
-          <th>素点1点の重み</th>
-          <th class="gaugecell">残りの伸びしろ（総合点換算）</th>
-          <th id="thNeed">目標まで この科目だけで</th>
-        </tr></thead>
-        <tbody id="lvBody"></tbody>
-      </table>
-    </div>
-    <p class="lvnote" id="lvNote"></p>
-  </section>
-
-  <section class="card">
-    <h2>学科別の現在地</h2>
-    <p class="sub">帯は<strong>総合得点率</strong>の軸。縦線はその学科の公表基準点（<span style="color:var(--gC)">■</span>C基準・<span style="color:var(--gB)">■</span>B基準・<span style="color:var(--gA)">■</span>A基準）で、学科ごとに位置が違う。バーがどの線を越えたかが判定。</p>
-    <div class="scale" id="scale">
-      <div>学部・学科</div>
-      <div class="num">得点／配点</div>
-      <div class="num">得点率</div>
-      <div class="scalebar" id="scalebar"></div>
-      <div style="text-align:center">判定</div>
-      <div class="num">可能性<br>(推定)</div>
-      <div class="num">学科内<br>順位</div>
-      <div class="num">Aまで</div>
-    </div>
-    <div class="rows" id="rows"></div>
-  </section>
-
-  <section class="card">
-    <h2>得点率を上げたらどう動くか</h2>
-    <p class="sub">横軸＝総合得点率、縦軸＝<strong>合格可能性（推定）</strong>。丸印が現在地。上の行にカーソルを合わせると該当曲線が強調される。パーセンテージは模試の資料に記載がなく、下の「計算の方法」に書いた仮定で算出した推定値。</p>
-    <div class="filters" id="filters"></div>
-    <div class="plot">
-      <svg class="chart" id="chart" viewBox="0 0 900 470" role="img"
-        aria-label="京大理系19募集単位の合格可能性曲線。横軸は総合得点率、縦軸は合格可能性。"></svg>
-      <div class="tipbox" id="tip" aria-hidden="true"></div>
-    </div>
-  </section>
-
+    <div class="panel" id="panel-method" data-panel="method" role="tabpanel" aria-labelledby="tab-method">
   <section class="card method">
     <h2>計算の方法</h2>
+    <p><strong>このページについて。</strong>素点を入れると、理系19募集単位それぞれの配点に当てはめて得点率と判定を出す。京大は学部ごとに科目配点が違うので、同じ答案でも学科によって結果は大きく変わる。配点は令和9年度（2027年度）入学者選抜要項で全学部検証済み。判定は公表された基準点との比較、パーセンテージは推定値。過去問や本番の得点を入れれば、京大が公表した2025・2026年度の合格最低点・合格者平均点とも直接比べられる。</p>
     <p class="sub" style="margin-bottom:14px">数値の出どころと変換手順。配点は令和9年度（2027年度）京都大学入学者選抜要項の学部別配点表と1対1で照合した。</p>
 
     <p><strong>なぜ得点率で比べるのか。</strong>京大は学部ごとに総合配点が違う（総合人間理系825／薬920／教育理系915／経済理系950／工1025／医人間健康1025／農1050／理1225／医医学科1275）。生の得点では医の871点と工情報の626点が同じ土俵に乗らないため、全単位を得点率に正規化している。</p>
@@ -526,7 +591,7 @@ footer{font-size:12px; color:var(--muted); border-top:1px solid var(--rule); pad
 
     <p><strong>判定（資料に書いてある部分）。</strong>河合塾「合格学力評価基準」に載っている A・B・C の基準点をそのまま使い、算出した得点と直接比較して判定を出している。二次・総合の判定は個人成績表の凡例どおり <strong>A・B・C・D の4段階</strong>で、D は「C基準未満」を指す。E は存在しない（5段階なのは共通テストの判定のみ）。ここに推定は入っていない。</p>
 
-    <p><strong>第1回と第2回。</strong>基準点と順位表は回ごとに別の資料で、素点欄の上のボタンで切り替える。第2回も第1回と同じ手順で取り込み、A/B/C基準点57点の得点率、114表の先頭順位・単調性を検査した。同じ学科でも基準点は動く（情報の総合は 第1回 A626・B592・C547 → 第2回 A628・B586・C552、第1志望者は420人→329人）。母集団も問題も違うので、第1回の素点を第2回の基準で読んではいけない。総合判定の記録では、京大オープンは受けた回のC基準とその回の標準偏差で測る。</p>
+    <p><strong>第1回と第2回。</strong>基準点と順位表は回ごとに別の資料で、素点欄のボタンで切り替える。第2回も第1回と同じ手順で取り込み、A/B/C基準点57点の得点率、114表の先頭順位・単調性を検査した。同じ学科でも基準点は動く（情報の総合は 第1回 A626・B592・C547 → 第2回 A628・B586・C552、第1志望者は420人→329人）。母集団も問題も違うので、第1回の素点を第2回の基準で読んではいけない。総合判定の記録では、京大オープンは受けた回のC基準とその回の標準偏差で測る。</p>
 
     <p><strong>本試の合格最低点との比較（公表値そのもの）。</strong>京都大学が公表した一般選抜（前期）の合格者成績から、総合点の<strong>合格最低点と合格者平均点</strong>を2026年度（令和8）・2025年度（令和7）の2年分取り込んだ（河合塾 Kei-Net「合格最高点・最低点・平均点一覧」経由、情報学科の2025年度はBenesseマナビジョンの値とも一致）。どちらの年度も配点合計は現行の令和9年度と同じなので、得点を換算せずにそのまま比べられる。判定は4段階で、<strong>平均点以上／最低点以上／あと一歩（最低点の下、最低点〜平均点と同じ幅まで）／不足</strong>。境目は全部公表値から決まり、確率の仮定は入れていない。農学部は学部一括の公表なので6学科とも同じ値を使っている。</p>
 
@@ -548,7 +613,9 @@ footer{font-size:12px; color:var(--muted); border-top:1px solid var(--rule); pad
 
     <p>出典：<a href="https://www.kyoto-u.ac.jp/sites/default/files/inline-files/senbatsuyokoR9_all-22d87b752c22c5b9d7bcb8ef94505625.pdf">令和9年度 京都大学 入学者選抜要項（配点表・第1段階選抜の配点等）</a>／<a href="https://www.kyoto-u.ac.jp/ja/admissions/undergrad">京都大学 一般選抜</a>／<a href="https://www.keinet.ne.jp/exam/basic/term/ka_14.html">合格可能性評価｜河合塾 Kei-Net</a>／河合塾「2027年度第1回・第2回京大入試オープン 合格学力評価基準」「志望別得点順位表」「個人成績表」</p>
   </section>
-
+    </div>
+    </div>
+  </div>
   <footer>模試1回分の判定であり、入試本番の合否確率ではない。判定は母集団と実施時期に依存する。第1段階選抜の実施有無と実質的なラインは毎年の志願状況で変わる。</footer>
 </div>
 
@@ -724,10 +791,17 @@ footer{font-size:12px; color:var(--muted); border-top:1px solid var(--rule); pad
   FACS.forEach(function(f){ f.n=DATA.filter(function(d){ return d.facKey===f.key; }).length; });
 
   var css=getComputedStyle(document.documentElement);
-  var col=function(v){ return css.getPropertyValue(v).trim()||"#888"; };
+  // CSS変数の解決は1回の再計算で数百回呼ばれるので覚えておく。配色が切り替わったら捨てる。
+  var _col={};
+  var col=function(v){ return _col[v] || (_col[v]=css.getPropertyValue(v).trim()||"#888"); };
+  if(window.matchMedia){
+    var _mq=window.matchMedia("(prefers-color-scheme: dark)");
+    var _mqf=function(){ _col={}; if(typeof recompute==="function") recompute(); };
+    if(_mq.addEventListener) _mq.addEventListener("change",_mqf); else if(_mq.addListener) _mq.addListener(_mqf);
+  }
 
   var kt={}, nj={};
-  var opts={focus:"情報", sci1st:1, target:"A", rkKind:"総合", rkPop:"第1志望", hsYear:"2026", round:"2"};
+  var opts={focus:"情報", sci1st:1, target:"A", rkKind:"総合", rkPop:"第1志望", hsYear:"2026", round:"2", tab:""};
   applyRound();
 
   // 「伸ばす科目」の目標。A/B/C は模試の基準点、min/avg は本試の合格最低点／合格者平均点。
@@ -762,7 +836,7 @@ footer{font-size:12px; color:var(--muted); border-top:1px solid var(--rule); pad
         var bad=!(v>=0 && v<=d.max);
         inp.classList.toggle("bad", inp.value!=="" && bad);
         store[d.k]= (isNaN(v)?0:Math.max(0,Math.min(d.max,v)));
-        recompute();
+        recomputeSoon();
       });
       d.input=inp; host.appendChild(w);
     });
@@ -894,6 +968,51 @@ footer{font-size:12px; color:var(--muted); border-top:1px solid var(--rule); pad
       drawRank(); save();
     });
   });
+
+  // ---- 表示の切り替え -------------------------------------------------------
+  var app=document.getElementById("app"), barEl=document.getElementById("bar");
+  var TABKEYS=["input","judge","study","compare","honshi","log","method"];
+  var wideMQ=window.matchMedia ? window.matchMedia("(min-width:1040px)") : {matches:false};
+  function setTab(k, scroll){
+    // 広い画面では入力欄が常に左に出ているので「入力」という表示は無い。
+    if(TABKEYS.indexOf(k)<0 || (k==="input" && wideMQ.matches)) k="judge";
+    opts.tab=k; app.dataset.tab=k;
+    Array.prototype.forEach.call(document.querySelectorAll(".tab"),function(t){
+      var on=t.dataset.tab===k;
+      t.setAttribute("aria-selected", on?"true":"false"); t.tabIndex=on?0:-1;
+      if(on && t.scrollIntoView && scroll) t.scrollIntoView({block:"nearest", inline:"nearest"});
+    });
+    if(scroll){
+      // バーの下に潜っている位置から切り替えたら、新しい表示の先頭に戻す。
+      var p=document.getElementById("panel-"+k), top=p.getBoundingClientRect().top;
+      if(top<barEl.offsetHeight) window.scrollBy(0, top-barEl.offsetHeight-12);
+    }
+  }
+  function barHeight(){ app.style.setProperty("--barh", barEl.offsetHeight+"px"); }
+  Array.prototype.forEach.call(document.querySelectorAll(".tab"),function(t){
+    t.addEventListener("click",function(){ setTab(t.dataset.tab, true); save(); });
+    t.addEventListener("keydown",function(ev){
+      if(ev.key!=="ArrowRight" && ev.key!=="ArrowLeft") return;
+      var vis=Array.prototype.filter.call(document.querySelectorAll(".tab"),function(x){ return x.offsetParent!==null; });
+      var n=vis[(vis.indexOf(t)+(ev.key==="ArrowRight"?1:vis.length-1))%vis.length];
+      n.focus(); n.click(); ev.preventDefault();
+    });
+  });
+  if(wideMQ.addEventListener) wideMQ.addEventListener("change",function(){ setTab(opts.tab); barHeight(); });
+  window.addEventListener("resize", barHeight);
+
+  function drawMini(){
+    var d=focusDep(), empty=inputTotal()===0;
+    var tb=rankTable(d.dep,"総合","第1志望"), g=empty?null:gradeOf(d);
+    var need=d.C-(d.score||0);
+    var it=function(t,v){ return "<div><dt>"+t+"</dt><dd>"+v+"</dd></div>"; };
+    document.getElementById("miniSum").innerHTML = empty
+      ? it("第"+opts.round+"回基準", "<small>素点を入れると結果がここに出る</small>")
+      : it("総合", Math.round(d.score)+"<small> / "+d.tot+"</small>")+
+        it("判定", "<span class='g' style='background:"+gradeCol(g)+"'>"+g+"</span>")+
+        (tb ? it("順位", rankOf(tb,d.score)+"<small> / "+tb.n+"</small>") : "")+
+        it("Cまで", need<=0 ? "到達" : "+"+Math.ceil(need));
+  }
 
   function drawFocus(){
     var d=focusDep(), f=FAC[d.facKey], empty=inputTotal()===0;
@@ -1167,11 +1286,11 @@ footer{font-size:12px; color:var(--muted); border-top:1px solid var(--rule); pad
     return st;
   }
   var HOW={
-    zkt:"上の素点欄の共通テスト側に、その回の全統共テの素点を入れて記録（二次側は使わない）。京大の換算得点に直し、第1回の京大志望者分布でボーダー差を出す。第1回・第2回は統計を取り込み済み。それ以外の回は成績表の判定欄のC基準（換算得点）を入れる。",
+    zkt:"素点欄の共通テスト側に、その回の全統共テの素点を入れて記録（二次側は使わない）。京大の換算得点に直し、第1回の京大志望者分布でボーダー差を出す。第1回・第2回は統計を取り込み済み。それ以外の回は成績表の判定欄のC基準（換算得点）を入れる。",
     zkj:"全統記述の成績表の志望校欄から、京大（第一志望の学科）の評価偏差値を入れる。第1回はボーダーと京大志望者の標準偏差を取り込み済み。第2回以降は成績表のボーダー偏差値も入れる。",
-    open:"上の素点欄に京大オープンの素点を入れ、受けた回を選んで記録。ボーダーはその回のC基準、標準偏差もその回の第1志望者のもの。",
-    kako:"上の素点欄に過去問の得点（共テは本番素点、二次は辛めの自己採点）を入れ、解いた年度を選んで記録。ボーダーはその年度の合格最低点。初見の回だけ記録する。",
-    other:"京大実戦など。上の素点欄に素点を入れ、成績表に載っている第一志望のC基準（総合点）を入れて記録。"
+    open:"素点欄に京大オープンの素点を入れ、受けた回を選んで記録。ボーダーはその回のC基準、標準偏差もその回の第1志望者のもの。",
+    kako:"素点欄に過去問の得点（共テは本番素点、二次は辛めの自己採点）を入れ、解いた年度を選んで記録。ボーダーはその年度の合格最低点。初見の回だけ記録する。",
+    other:"京大実戦など。素点欄に素点を入れ、成績表に載っている第一志望のC基準（総合点）を入れて記録。"
   };
   function z10(z){ return sgn(z*10,1); }
   function drawLog(){
@@ -1232,7 +1351,7 @@ footer{font-size:12px; color:var(--muted); border-top:1px solid var(--rule); pad
         note+=" 側面別では"+FACET[weak]+"が弱い（"+z10(st.f[weak].mu)+"）。";
       }
     }
-    if(st.f.kt && st.f.kt.mu<0) note+=" 共テ側がボーダー未満なので、第1段階選抜（"+FAC[d.facKey].ratio+"）の位置も上のカードで確認すること。";
+    if(st.f.kt && st.f.kt.mu<0) note+=" 共テ側がボーダー未満なので、第1段階選抜（"+FAC[d.facKey].ratio+"）の位置も「判定」で確認すること。";
     document.getElementById("lgNote").textContent=note;
 
     // 推移チャート（偏差値差）
@@ -1298,7 +1417,7 @@ footer{font-size:12px; color:var(--muted); border-top:1px solid var(--rule); pad
         e.dep=focusDep().dep;
       } else if(kind==="zkt"){
         var ktSum=KT_DEF.reduce(function(a,f){ return a+kt[f.k]; },0);
-        if(ktSum===0){ msg.textContent="共通テスト側の素点が空。上の欄に入れてから記録する。"; return; }
+        if(ktSum===0){ msg.textContent="共通テスト側の素点が空。素点欄に入れてから記録する。"; return; }
         e.kt=JSON.parse(JSON.stringify(kt)); e.sci1st=opts.sci1st;
         e.mock=document.getElementById("lgKtMock").value;
         if(e.mock==="x"){
@@ -1307,7 +1426,7 @@ footer{font-size:12px; color:var(--muted); border-top:1px solid var(--rule); pad
           e.dep=focusDep().dep;
         }
       } else {
-        if(inputTotal()===0){ msg.textContent="素点が空。上の欄に入れてから記録する。"; return; }
+        if(inputTotal()===0){ msg.textContent="素点が空。素点欄に入れてから記録する。"; return; }
         e.kt=JSON.parse(JSON.stringify(kt)); e.nj=JSON.parse(JSON.stringify(nj)); e.sci1st=opts.sci1st;
         if(kind==="kako") e.year=ysel.value;
         if(kind==="open") e.mock=document.getElementById("lgOpMock").value;
@@ -1613,11 +1732,15 @@ footer{font-size:12px; color:var(--muted); border-top:1px solid var(--rule); pad
   function drawChart(){
     gCurve.textContent=""; gMark.textContent=""; gLab.textContent="";
     var vis=visible();
+    var pk=opts.round+"|"+X0+"|"+X1;
     vis.forEach(function(d){
-      var pts=[],x;
-      for(x=X0;x<=X1;x+=0.3) pts.push(sx(x).toFixed(1)+","+sy(d.p(x)).toFixed(1));
+      if(d._pk!==pk){
+        var pts=[],x;
+        for(x=X0;x<=X1;x+=0.3) pts.push(sx(x).toFixed(1)+","+sy(d.p(x)).toFixed(1));
+        d._path="M"+pts.join("L"); d._pk=pk;
+      }
       var em=(hover===d.dep);
-      gCurve.appendChild(el("path",{d:"M"+pts.join("L"),fill:"none",stroke:col(d.v),
+      gCurve.appendChild(el("path",{d:d._path,fill:"none",stroke:col(d.v),
         "stroke-width":em?3.4:(d.mine?2.4:1.7),"stroke-linecap":"round","stroke-linejoin":"round",
         opacity: hover?(em?1:0.16):(d.mine?0.95:0.6)}));
     });
@@ -1725,7 +1848,15 @@ footer{font-size:12px; color:var(--muted); border-top:1px solid var(--rule); pad
     NJ_DEF.forEach(function(f){ t+=nj[f.k]; });
     return t;
   }
+  // 打鍵のたびに全カードを描き直すと入力が詰まるので、描画は次のフレームに1回だけ行う。
+  // 値そのもの（kt / nj）は入力の時点で更新済みなので、記録ボタンなどはすぐ正しい値を読める。
+  var _raf=0;
+  function recomputeSoon(){
+    if(_raf) return;
+    _raf=requestAnimationFrame(function(){ _raf=0; recompute(); });
+  }
   function recompute(){
+    if(_raf){ cancelAnimationFrame(_raf); _raf=0; }
     var cache={};
     DATA.forEach(function(d){
       if(cache[d.facKey]===undefined) cache[d.facKey]=facScore(d.facKey);
@@ -1752,7 +1883,7 @@ footer{font-size:12px; color:var(--muted); border-top:1px solid var(--rule); pad
     NJ_DEF.forEach(function(f){ nTot+=nj[f.k]; });
     document.getElementById("ktTot").textContent=Math.round(kTot)+" / 1000　("+(kTot/10).toFixed(1)+"%)";
     document.getElementById("njTot").textContent=Math.round(nTot)+" / 650　("+(nTot/6.5).toFixed(1)+"%)";
-    drawFocus(); drawHonshi(); drawLog(); drawLeverage(); drawRank();
+    drawMini(); drawFocus(); drawHonshi(); drawLog(); drawLeverage(); drawRank();
     buildRows(); drawBase(); drawChart(); save();
   }
   function save(){
@@ -1775,6 +1906,7 @@ footer{font-size:12px; color:var(--muted); border-top:1px solid var(--rule); pad
         if(["第1志望","総志望"].indexOf(o.opts.rkPop)>=0) opts.rkPop=o.opts.rkPop;
         // 回の指定がない保存データは第2回を取り込む前のもの。入っている素点は第1回のはずなので第1回で開く。
         opts.round = OPEN[o.opts.round] ? o.opts.round : "1";
+        if(typeof o.opts.tab==="string") opts.tab=o.opts.tab;
       }
     }catch(e){}
   }
@@ -1786,6 +1918,9 @@ footer{font-size:12px; color:var(--muted); border-top:1px solid var(--rule); pad
 
   load(); logLoad();
   applyRound(); syncRound();
+  // 初めて開いたとき、狭い画面ではまず入力から。素点が入っていれば判定を出す。
+  setTab(opts.tab || (inputTotal()===0 ? "input" : "judge"));
+  barHeight();
   fSel.value=opts.focus;
   document.getElementById("sci1st").value=String(opts.sci1st);
   Array.prototype.forEach.call(document.querySelectorAll(".tagrow .tgt"),function(x){
