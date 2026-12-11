@@ -28,7 +28,9 @@ img{max-width:100%}
 <title>京大理系 合格可能性シミュレータ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<!-- フォントのCSSは描画もスクリプトも止めないように後から当てる（届くまでは代替フォントで表示）。 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap"></noscript>
 <style>
 :root{
   color-scheme: light;
@@ -77,7 +79,8 @@ body{margin:0; background:var(--page); color:var(--ink);
 h1{font-size:clamp(25px,4.6vw,34px); font-weight:700; line-height:1.25;
   letter-spacing:-.015em; margin:0; text-wrap:balance;}
 .lede{margin:9px 0 0; color:var(--ink-2); max-width:62ch; font-size:14.5px;}
-.card{background:var(--surface); border:1px solid var(--rule); border-radius:4px; padding:20px;}
+.card{background:var(--surface); border:1px solid var(--rule); border-radius:4px; padding:20px;
+  content-visibility:auto; contain-intrinsic-size:auto 520px;}
 h2{font-size:16px; font-weight:700; margin:0 0 3px; letter-spacing:-.005em;}
 .sub{font-size:13px; color:var(--muted); margin:0 0 16px; max-width:72ch;}
 
@@ -724,7 +727,14 @@ footer{font-size:12px; color:var(--muted); border-top:1px solid var(--rule); pad
   FACS.forEach(function(f){ f.n=DATA.filter(function(d){ return d.facKey===f.key; }).length; });
 
   var css=getComputedStyle(document.documentElement);
-  var col=function(v){ return css.getPropertyValue(v).trim()||"#888"; };
+  // CSS変数の解決は1回の再計算で数百回呼ばれるので覚えておく。配色が切り替わったら捨てる。
+  var _col={};
+  var col=function(v){ return _col[v] || (_col[v]=css.getPropertyValue(v).trim()||"#888"); };
+  if(window.matchMedia){
+    var _mq=window.matchMedia("(prefers-color-scheme: dark)");
+    var _mqf=function(){ _col={}; if(typeof recompute==="function") recompute(); };
+    if(_mq.addEventListener) _mq.addEventListener("change",_mqf); else if(_mq.addListener) _mq.addListener(_mqf);
+  }
 
   var kt={}, nj={};
   var opts={focus:"情報", sci1st:1, target:"A", rkKind:"総合", rkPop:"第1志望", hsYear:"2026", round:"2"};
@@ -762,7 +772,7 @@ footer{font-size:12px; color:var(--muted); border-top:1px solid var(--rule); pad
         var bad=!(v>=0 && v<=d.max);
         inp.classList.toggle("bad", inp.value!=="" && bad);
         store[d.k]= (isNaN(v)?0:Math.max(0,Math.min(d.max,v)));
-        recompute();
+        recomputeSoon();
       });
       d.input=inp; host.appendChild(w);
     });
@@ -1613,11 +1623,15 @@ footer{font-size:12px; color:var(--muted); border-top:1px solid var(--rule); pad
   function drawChart(){
     gCurve.textContent=""; gMark.textContent=""; gLab.textContent="";
     var vis=visible();
+    var pk=opts.round+"|"+X0+"|"+X1;
     vis.forEach(function(d){
-      var pts=[],x;
-      for(x=X0;x<=X1;x+=0.3) pts.push(sx(x).toFixed(1)+","+sy(d.p(x)).toFixed(1));
+      if(d._pk!==pk){
+        var pts=[],x;
+        for(x=X0;x<=X1;x+=0.3) pts.push(sx(x).toFixed(1)+","+sy(d.p(x)).toFixed(1));
+        d._path="M"+pts.join("L"); d._pk=pk;
+      }
       var em=(hover===d.dep);
-      gCurve.appendChild(el("path",{d:"M"+pts.join("L"),fill:"none",stroke:col(d.v),
+      gCurve.appendChild(el("path",{d:d._path,fill:"none",stroke:col(d.v),
         "stroke-width":em?3.4:(d.mine?2.4:1.7),"stroke-linecap":"round","stroke-linejoin":"round",
         opacity: hover?(em?1:0.16):(d.mine?0.95:0.6)}));
     });
@@ -1725,7 +1739,15 @@ footer{font-size:12px; color:var(--muted); border-top:1px solid var(--rule); pad
     NJ_DEF.forEach(function(f){ t+=nj[f.k]; });
     return t;
   }
+  // 打鍵のたびに全カードを描き直すと入力が詰まるので、描画は次のフレームに1回だけ行う。
+  // 値そのもの（kt / nj）は入力の時点で更新済みなので、記録ボタンなどはすぐ正しい値を読める。
+  var _raf=0;
+  function recomputeSoon(){
+    if(_raf) return;
+    _raf=requestAnimationFrame(function(){ _raf=0; recompute(); });
+  }
   function recompute(){
+    if(_raf){ cancelAnimationFrame(_raf); _raf=0; }
     var cache={};
     DATA.forEach(function(d){
       if(cache[d.facKey]===undefined) cache[d.facKey]=facScore(d.facKey);
